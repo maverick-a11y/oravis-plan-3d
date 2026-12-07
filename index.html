@@ -1,23 +1,10 @@
-<!doctype html>
-<html lang="fr">
-<head>
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <meta charset="utf-8">
 <title>Oravis Plan Événement 3D</title>
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#3b5bfd">
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" type="image/png" href="icon-192.png">
-<link rel="apple-touch-icon" href="icon-192.png">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Oravis 3D">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
-<style>:root { padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); } body { margin: 0; } img { max-width: 100%; }</style>
-</head>
-<body>
-<title>Oravis Plan Événement 3D</title>
 <meta name="claude:viewport-fit-sides" content="cover">
-<link rel="stylesheet" href="vendor/fonts/fonts.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap">
 <style>
 /* Layout: full-bleed 3D scene; frosted floating cards on top — header bar, catalogue (left), properties (right),
    tool dock (bottom centre), status chip (bottom left). Below 960 px everything stacks under a 60 % viewport. */
@@ -649,8 +636,8 @@ body.viewer .vw-choices:not([hidden]) { display: grid; gap: 8px; position: absol
 
 <script type="importmap">
 { "imports": {
-  "three": "./vendor/three/build/three.module.js",
-  "three/addons/": "./vendor/three/examples/jsm/"
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
 } }
 </script>
 <script type="module">
@@ -1986,9 +1973,16 @@ function chair(g, mat, x = 0, z = 0, ry = 0, model = 'bistrot', cushion = false)
   g.add(c);
 }
 const chairMat = (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.55 });
-// PVC table / banquet: 3 chairs per table on each long side, plus one more at every join between two tables when
-// junction seats are on (all spread evenly along the banquet), and one at each head.
-const pvcSeats = (o) => { const n = o.tables || 1; if (o.chairs === 'aucune') return { side: 0, heads: 0 }; return { side: 3 * n + (n > 1 && o.junction ? n - 1 : 0), heads: o.chairs === 'tour' ? 2 : 0 }; };
+// Table rectangulaire 200/90 / banquet: 3 chairs per table on each long side; with junction seats, at every join
+// between two tables either one chair on each side, or (staggered) one chair alternately on one side then the
+// other, i.e. about 7 per table; plus one at each head.
+const pvcStag = (o) => o.jmode === 'quinconce';
+const pvcJoins = (o) => ((o.tables || 1) > 1 && (o.jmode ?? 'deux') !== 'aucune' && o.chairs !== 'aucune' ? (o.tables || 1) - 1 : 0);
+const pvcSeats = (o) => {
+  const n = o.tables || 1; if (o.chairs === 'aucune') return { side: 0, heads: 0, total: 0 };
+  const j = pvcJoins(o), heads = o.chairs === 'tour' ? 2 : 0, joinSeats = pvcStag(o) ? j : 2 * j;
+  return { side: 3 * n + (pvcStag(o) ? 0 : j), heads, total: 6 * n + joinSeats + heads };
+};
 const chairKey = (m) => (m === 'pliante' ? 'chaise' : 'chaise_' + (m || 'bistrot'));
 const seatsOf = (q) => Object.entries(q).reduce((s, [k, v]) => s + (k.startsWith('chaise') || k.startsWith('tabouret') ? v : 0), 0) + 2 * (q.canape || 0) + 5 * (q.salon_bambou || 0) + 3 * (q.canape_bambou || 0) + (q.fauteuil_bambou || 0) + 4 * (q.salon_teck || 0) + 2 * (q.canape_teck || 0) + (q.fauteuil_teck || 0);
 
@@ -2695,15 +2689,15 @@ const KINDS = {
     quote: (o) => ({ table_rect: 1, [chairKey(o.chairModel)]: o.seats, nappe_rect: o.cloth ? 1 : 0 }),
   },
   tpvc: {
-    label: 'Table PVC', glyph: '▭', color: '#f4f4f1', colorLabel: 'Nappe / plateau',
+    label: 'Table rectangulaire 200/90', glyph: '▭', color: '#f4f4f1', colorLabel: 'Nappe / plateau',
     opts: {
-      tables: { label: 'Tables (banquet bout à bout)', type: 'select', values: Array.from({ length: 20 }, (_, i) => i + 1), names: { 1: '1 table (2 m)' }, def: 1 },
-      chairs: { label: 'Chaises', type: 'select', values: ['aucune', 'cotes', 'tour'], names: { aucune: 'Aucune', cotes: 'Sur les 2 côtés', tour: 'Côtés + bouts de table' }, def: 'cotes' },
-      junction: { when: (o) => o.tables > 1 && o.chairs !== 'aucune', label: 'Places aux jonctions des tables', type: 'bool', def: true },
+      tables: { label: 'Nombre de tables', type: 'select', values: Array.from({ length: 20 }, (_, i) => i + 1), names: Object.fromEntries(Array.from({ length: 20 }, (_, i) => [i + 1, i ? `${i + 1} tables en banquet (${i + 1} × 2 = ${2 * (i + 1)} m)` : '1 table seule (2 m)'])), def: 1 },
+      chairs: { label: 'Chaises', type: 'select', values: ['aucune', 'cotes', 'tour'], names: { aucune: 'Aucune', cotes: 'Sur les 2 côtés (3 + 3 par table)', tour: 'Côtés + 1 à chaque bout' }, def: 'cotes' },
+      jmode: { when: (o) => o.chairs !== 'aucune', label: 'Jonctions en banquet', type: 'select', values: ['aucune', 'deux', 'quinconce'], names: { aucune: '6 par table (rien aux jonctions)', deux: '+1 de chaque côté à chaque jonction', quinconce: 'En quinconce : +1 par jonction, côté alterné (≈ 7 par table)' }, def: 'deux' },
       cloth: { label: 'Nappe', type: 'bool', def: false },
       chairModel: CHAIR_MODEL, chairColor: CHAIR_COLOR,
     },
-    info(o) { const { side, heads } = pvcSeats(o); return o.tables > 1 ? `Banquet ${o.tables} tables · ${fmtM(o.tables * 2)} × 0,90 m · ${2 * side + heads} places${o.junction && o.chairs !== 'aucune' ? ' (dont places aux jonctions)' : ''}` : ''; },
+    info(o) { const { total } = pvcSeats(o), j = pvcJoins(o); return o.tables > 1 ? `Banquet ${o.tables} tables · ${fmtM(o.tables * 2)} × 0,90 m · ${total} places${j ? (pvcStag(o) ? ` (dont ${j} aux jonctions, en quinconce)` : ` (dont ${2 * j} aux jonctions, 1 de chaque côté)`) : ' (6 par table)'}` : ''; },
     build(g, prim, o) {
       // Folding table, 200 × 90 cm, h 74 cm: moulded white top with rounded edges, two folding steel leg frames.
       // Several tables set end to end form a banquet along x.
@@ -2729,17 +2723,21 @@ const KINDS = {
         }
         g.add(new THREE.Mesh(mergeLocal(tops), prim), new THREE.Mesh(mergeLocal(steel), MAT.metal));
       }
-      const cm = chairMat(o.chairColor), { side, heads } = pvcSeats(o);
-      // 3 chairs per table on each side; in a banquet with junction seats, one more right on every join
-      const xs = side ? Array.from({ length: n }, (_, t) => (o.junction && n > 1 ? [-0.55, 0, 0.55] : [-0.62, 0, 0.62]).map((x) => -LT / 2 + L / 2 + t * L + x)).flat() : [];
-      if (side && o.junction) for (let t = 1; t < n; t++) xs.push(-LT / 2 + t * L);
+      const cm = chairMat(o.chairColor), { side, heads } = pvcSeats(o), j = pvcJoins(o);
+      // 3 chairs per table on each side; on every join, one more on each side, or staggered: first join on one
+      // side (+z), next join on the other, and so on
+      const base = side ? Array.from({ length: n }, (_, t) => (j ? [-0.55, 0, 0.55] : [-0.62, 0, 0.62]).map((x) => -LT / 2 + L / 2 + t * L + x)).flat() : [];
+      const xsA = [...base], xsB = [...base];
+      for (let t = 1; t <= j; t++) { const x = -LT / 2 + t * L; if (!pvcStag(o) || t % 2) xsA.push(x); if (!pvcStag(o) || !(t % 2)) xsB.push(x); }
       // Chairs pulled in as when someone sits: the seat front goes ~12 cm under the top (true footprint for the
       // tent size). A chair on a join stops just clear of the two leg frames there.
       const joinX = new Set(Array.from({ length: n - 1 }, (_, t) => (-LT / 2 + (t + 1) * L).toFixed(3)));
-      for (const x of xs) { const d = W / 2 + (o.cloth || joinX.has(x.toFixed(3)) ? 0.28 : 0.14); chair(g, cm, x, d, PI, o.chairModel); chair(g, cm, x, -d, 0, o.chairModel); }
+      const dOf = (x) => W / 2 + (o.cloth || joinX.has(x.toFixed(3)) ? 0.28 : 0.14);
+      for (const x of xsA) chair(g, cm, x, dOf(x), PI, o.chairModel);
+      for (const x of xsB) chair(g, cm, x, -dOf(x), 0, o.chairModel);
       if (heads) { const e = LT / 2 + (o.cloth ? 0.28 : 0.14); chair(g, cm, e, 0, -PI / 2, o.chairModel); chair(g, cm, -e, 0, PI / 2, o.chairModel); }
     },
-    quote: (o) => { const { side, heads } = pvcSeats(o); return { table_pvc: o.tables || 1, [chairKey(o.chairModel)]: 2 * side + heads, nappe_pvc: o.cloth ? o.tables || 1 : 0 }; },
+    quote: (o) => { const { total } = pvcSeats(o); return { table_pvc: o.tables || 1, [chairKey(o.chairModel)]: total, nappe_pvc: o.cloth ? o.tables || 1 : 0 }; },
   },
   serpentine: {
     label: 'Table serpentine', glyph: '∿', color: '#f4f1ea', colorLabel: 'Nappe / plateau',
@@ -3530,14 +3528,11 @@ const CATALOG = [
     { kind: 'tround', label: 'Table ronde + 10 chaises', sub: 'Ø 1,80 m · nappe' },
     { kind: 'tround', label: 'Table ronde + 8 chaises', sub: 'Ø 1,80 m · nappe', opts: { seats: 8 } },
     { kind: 'tround', label: 'Table ronde Ø 150 + 8 chaises', sub: 'Ø 1,50 m · nappe', opts: { diam: 150, seats: 8 } },
-    { kind: 'trect', label: 'Table rect. + 6 chaises', sub: '1,80 × 0,76 m' },
     { kind: 'serpentine', label: 'Table serpentine × 4 (S)', sub: '4 segments · 28 places · nappe' },
     { kind: 'serpentine', label: 'Table serpentine × 6 (vague)', sub: '6 segments · 42 places · ondulation', opts: { count: 6, shape: 'vague', shapeV: 2 } },
     { kind: 'serpentine', label: 'Table serpentine × 4 (cercle)', sub: 'rond Ø 3,68 m · 28 places', opts: { shape: 'arc' } },
     { kind: 'serpentine', label: 'Table serpentine (1 segment)', sub: '2,60 m de pointe à pointe · 91,5 cm · 5 + 2 places', opts: { count: 1 } },
-    { kind: 'tpvc', label: 'Table PVC 200 × 90 + 6 chaises', sub: '2,00 × 0,90 m · h 74 cm · 3 de chaque côté' },
-    { kind: 'tpvc', label: 'Table PVC 200 × 90', sub: '2,00 × 0,90 m · plateau blanc · sans chaises', opts: { chairs: 'aucune' } },
-    { kind: 'tpvc', label: 'Banquet PVC 4 tables (8 m)', sub: '8 × 0,90 m · 3 par table et par côté + 1 à chaque jonction · 30 places', opts: { tables: 4 } },
+    { kind: 'tpvc', label: 'Table rectangulaire 200/90', sub: 'seule ou en banquet · chaises, bouts, jonctions des 2 côtés ou en quinconce, nappe' },
     { kind: 'trect', label: 'Table buffet', sub: '1,80 × 0,76 m · nappe', opts: { seats: 0, cloth: true } },
     { kind: 'troundWood', label: 'Table ronde bois Ø 168 + 8 pliantes', sub: 'bois massif · h 76 cm · chaises pliantes blanches', opts: { chairModel: 'bistrotPliante' } },
     { kind: 'troundWood', label: 'Table ronde bois massif Ø 168', sub: 'bois massif · 4 pieds obliques · h 76 cm', opts: { seats: 0 } },
@@ -3653,7 +3648,7 @@ const CATALOG = [
 
 const ITEM_DEFS = [
   ['chaise_bistrot', 'Chaise bistrot'], ['chaise_medaillon', 'Chaise médaillon'], ['chaise_fer', 'Chaise fer blanc vieilli (coussin blanc)'], ['chaise_bistrotPliante', 'Chaise pliante bistrot blanche (coussin blanc)'], ['chaise', 'Chaise pliante'], ['gueridon_rotin', 'Guéridon rotin naturel Ø 80 cm'], ['table_ronde_bois', 'Table ronde bois massif Ø 168 cm'], ['table_ronde', 'Table ronde Ø 1,80 m'], ['table_ronde_150', 'Table ronde Ø 1,50 m'], ['nappe_ronde', 'Nappe ronde (Ø 1,80 m)'], ['nappe_ronde_150', 'Nappe ronde (Ø 1,50 m)'],
-  ['table_serpentine', 'Table serpentine (segment 2,60 m de pointe à pointe × 91,5 cm)'], ['nappe_serpentine', 'Nappe serpentine'], ['table_rect', 'Table rectangulaire 1,80 m'], ['nappe_rect', 'Nappe rectangulaire'], ['table_pvc', 'Table PVC 200 × 90 cm'], ['nappe_pvc', 'Nappe pour table PVC 200 × 90 cm'],
+  ['table_serpentine', 'Table serpentine (segment 2,60 m de pointe à pointe × 91,5 cm)'], ['nappe_serpentine', 'Nappe serpentine'], ['table_rect', 'Table rectangulaire 1,80 m'], ['nappe_rect', 'Nappe rectangulaire'], ['table_pvc', 'Table rectangulaire 200/90'], ['nappe_pvc', 'Nappe pour table rectangulaire 200/90'],
   ['table_basse_bambou', 'Table basse bambou ronde Ø 1 m'], ['mange_debout', 'Mange-debout'], ['mange_debout_fer', 'Mange-debout fer forgé Ø 50 cm · h 110 cm'], ['tabouret_bistrot', 'Tabouret bistrot (assise tressée)'], ['tabouret_industriel', 'Tabouret industriel fer et bois'], ['housse', 'Housse mange-debout'], ['canape', 'Canapé lounge'], ['salon_bambou', 'Salon bambou (canapé + 2 fauteuils)'], ['canape_bambou', 'Canapé bambou 3 places'], ['fauteuil_bambou', 'Fauteuil bambou'], ['salon_teck', 'Salon teck (canapé + 2 fauteuils)'], ['canape_teck', 'Canapé teck 2 places'], ['fauteuil_teck', 'Fauteuil teck'],
   ['bar', 'Comptoir bar'], ['bar_zinc', 'Bar bois blanc plateau zinc 180 × 50 cm'], ['praticable_20', 'Module de scène 1 × 2 m · h 20 cm'], ['praticable_40', 'Module de scène 1 × 2 m · h 40 cm'], ['praticable_60', 'Module de scène 1 × 2 m · h 60 cm'], ['escalier_scene', 'Escalier de scène'], ['jupe_scene_m', 'Jupe de scène (mètres)'], ['piste_m2', 'Piste de danse (m²)'],
   ['guirlande_m', 'Guirlande lumineuse (mètres, marge 10 % incluse)'], ['guirlande_brins', 'Brins de guirlande'], ['cable_porteur_m', 'Câble porteur entre mâts (mètres)'], ['cable_ciel_m', 'Câble porteur ciel étoilé / cube (mètres)'], ['scintillant_m', 'Guirlande scintillante sous toile (mètres, marge 10 % incluse)'], ['scintillant_brins', 'Brins de guirlande scintillante'], ['guinguette_m', 'Guirlande guinguette (mètres, marge 10 % incluse)'], ['ampoules_guinguette', 'Ampoules guinguette (3 par mètre)'], ['depart_guinguette', 'Départs électriques guinguette'], ['poteau_guirlande', 'Poteau pour guirlande (3 m)'], ['mat_guirlande_4m', 'Mât / poteau central pour guirlande (4 m)'], ['piquet_hauban', 'Hauban + piquet (pieutage)'], ['tente_stretch_7.5x5.25', 'Tente stretch 7,5 × 5,25 m'], ['tente_stretch_10.5x7.5', 'Tente stretch 10,5 × 7,5 m'], ['tente_stretch_10.5x10.5', 'Tente stretch 10,5 × 10,5 m'], ['tente_stretch_15x10.5', 'Tente stretch 10,5 × 15 m'], ['tente_stretch_21x10.5', 'Tente stretch 10,5 × 21 m'], ['tente_stretch_21x15', 'Tente stretch 21 × 15 m'], ['tente_stretch_mesure', 'Tente stretch sur mesure'], ['paroi_cristal_m', 'Parois cristal (mètres linéaires)'], ['toile_tuilier', 'Toile stretch sur mesure Clos du Tuilier'], ['mousqueton_jumelage', 'Mousquetons de jumelage (1 par œillet, tous les 70 cm)'], ['gouttiere_m', 'Gouttière de jumelage, même toile, 50 cm (mètres)'], ['pagode_5x5', 'Pagode 5 × 5 m'], ['pagode_mur', 'Mur de pagode 5 m'], ['lest_pagode', 'Lest de pied de pagode'], ['bloc_lestage', 'Bloc de lestage béton 60 × 60 × 100 cm (hauban)'], ['voile_ombrage','Voile d\'ombrage 4 × 5 m (4 poteaux bambou)'], ['tente_5', 'Tente 5 × 5 m'], ['tente_10', 'Tente 5 × 10 m'], ['tente_15', 'Tente 5 × 15 m'], ['tente_20', 'Tente 5 × 20 m'],
@@ -4399,6 +4394,8 @@ function uniqueName(base) {
 }
 
 function addObject(kind, o = {}) {
+  if (kind === 'tpvc' && o.opts && o.opts.jmode === undefined && (o.opts.junction !== undefined || o.opts.stagger !== undefined))   // plans saved before the « jonctions » menu
+    o = { ...o, opts: { ...o.opts, jmode: o.opts.junction === false ? 'aucune' : o.opts.stagger ? 'quinconce' : 'deux' } };
   const def = KINDS[kind];
   if (!def) return null;
   const opts = {};
@@ -5591,7 +5588,7 @@ RÈGLES
 - Quand un élément va « sous » ou « dans » un autre (tables sous la guirlande ou sous la tente), centre-le dessous et oriente-le dans le même sens.
 - Sinon, place les éléments côte à côte sans qu'ils se chevauchent, avec au moins 1,5 m de passage, sans chevaucher les éléments déjà présents. Ne modifie pas les éléments existants.
 - Si une valeur demandée n'existe pas, prends la plus proche et signale-le dans "notes".
-- Emprises utiles : guinguette = length × width ; tpvc = (tables × 2 m) × 0,9 m, chaises comprises ≈ (tables × 2 m) × 1,8 m ; tround Ø 1,8 m, avec chaises ≈ 3,2 m ; trect 1,8 × 0,76 m ; serpentine : segment de 2,6 m de pointe à pointe ; stretch : taille indiquée, avec haubans compter 6 m de plus ; dance et flooring et plancher = length × width ; stage = width × depth ; pagode 5 × 5 m.
+- Emprises utiles : guinguette = length × width ; tpvc = (tables × 2 m) × 0,9 m, chaises comprises ≈ (tables × 2 m) × 1,8 m ; tround Ø 1,8 m, avec chaises ≈ 3,2 m ; serpentine : segment de 2,6 m de pointe à pointe ; stretch : taille indiquée, avec haubans compter 6 m de plus ; dance et flooring et plancher = length × width ; stage = width × depth ; pagode 5 × 5 m.
 
 CATALOGUE
 ${aiCatalogue()}
@@ -5735,7 +5732,7 @@ function localParse(raw) {
     } else if (/banquet|pvc|tables? (?:rectangulaires? )?de 2|tables? de 200/.test(s)) {
       const o = { tables: count || 1 };
       o.chairs = /sans chaise/.test(s) ? 'aucune' : /bout/.test(s) ? 'tour' : 'cotes';
-      if (/sans jonction|pas aux jonctions/.test(s)) o.junction = false;
+      if (/sans jonction|pas aux jonctions/.test(s)) o.jmode = 'aucune'; else if (/quinconce/.test(s)) o.jmode = 'quinconce';
       if (chair) o.chairModel = chair;
       if (/nappe/.test(s) && !/sans nappe/.test(s)) o.cloth = true;
       add('tpvc', o, { role: 'table' });
@@ -5943,6 +5940,5 @@ if (VIEW) {
 </script>
 
 
-<script>if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("sw.js"));</script>
-</body>
-</html>
+
+</body></html>
