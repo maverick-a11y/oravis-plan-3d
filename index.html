@@ -1796,11 +1796,26 @@ function djBooth(g, prim, o) {
     const d = makeDancer(rnd);
     const D = d.userData.dancer;
     D.style = 4; D.wr = 0; D.home = [0, -0.62]; D.face = 0; D.sway = 0.12;
-    d.scale.setScalar(1);
+    const magic = o.djModel === 'magicfab';            // Magic Fab: smaller (≈ 1,60 m) and wears a hat
+    d.scale.setScalar(magic ? 0.9 : 1);
     d.position.set(0, 0, -0.62);
-    const hp = new THREE.Mesh(new THREE.TorusGeometry(0.125, 0.014, 8, 24, PI), MAT.black);
-    hp.position.set(0, 0.02, 0); D.head.add(hp);
-    for (const sd of [-1, 1]) { const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.035, 14), MAT.black); cup.rotation.z = PI / 2; cup.position.set(sd * 0.115, 0, 0); D.head.add(cup); }
+    const look = magic ? 'chapeau' : 'casque', hat = look !== 'casque';
+    if (hat) {   // black fedora with a band, slightly tilted
+      const felt = new THREE.MeshStandardMaterial({ color: o.hatColor || '#1c1c1f', roughness: 0.85 });
+      const band = new THREE.MeshStandardMaterial({ color: '#7a5a3a', roughness: 0.6 });
+      const H = new THREE.Group(); H.position.set(0, 0.07, -0.005); H.rotation.set(-0.08, 0, 0.1); D.head.add(H);
+      const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.185, 0.19, 0.012, 32), felt); H.add(brim);
+      const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.098, 0.118, 0.115, 24), felt); crown.position.y = 0.062; crown.scale.z = 0.92; H.add(crown);
+      const dent = new THREE.Mesh(new THREE.SphereGeometry(0.06, 12, 6, 0, PI * 2, 0, PI / 2), felt); dent.position.y = 0.112; dent.scale.set(1.3, 0.25, 1.05); H.add(dent);
+      const rib = new THREE.Mesh(new THREE.CylinderGeometry(0.119, 0.119, 0.024, 24, 1, true), band); rib.position.y = 0.019; rib.scale.z = 0.92; H.add(rib);
+    }
+    if (look !== 'chapeau') {   // headphones: on the ears, or around the neck under a hat
+      const neck = look === 'chapeau_casque', P = new THREE.Group(); D.head.add(P);
+      if (neck) { P.position.set(0, -0.19, 0.03); P.rotation.x = PI / 2 - 0.25; }
+      const hp = new THREE.Mesh(new THREE.TorusGeometry(0.125, 0.014, 8, 24, PI), MAT.black);
+      hp.position.set(0, 0.02, 0); P.add(hp);
+      for (const sd of [-1, 1]) { const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.035, 14), MAT.black); cup.rotation.z = PI / 2; cup.position.set(sd * 0.115, 0, 0); P.add(cup); }
+    }
     crowd.add(d);
     g.add(crowd);
     poseDancer(d, 0.4);
@@ -3393,6 +3408,7 @@ const KINDS = {
       width: { label: 'Largeur', type: 'select', values: [1.8, 2, 2.4], names: { 1.8: '1,80 m', 2: '2,00 m', 2.4: '2,40 m' }, def: 2 },
       led: { when: (o) => o.style !== 'table', label: 'Couleur LED', type: 'color', def: '#7d5cff' },
       dj: { label: 'DJ', type: 'bool', def: true },
+      djModel: { when: (o) => o.dj, label: 'Quel DJ', type: 'select', values: ['standard', 'magicfab'], names: { standard: 'DJ standard (casque)', magicfab: 'Magic Fab (plus petit, chapeau)' }, def: 'standard' },
       dancing: { label: 'Animation', type: 'bool', def: true },
     },
     build: djBooth,
@@ -3638,6 +3654,7 @@ const CATALOG = [
     { kind: 'fairy', label: 'Ciel étoilé 10 × 8 m', sub: 'guirlande fine · 1 brin tous les 50 cm' },
     { kind: 'fairy', label: 'Cube lumineux 6 × 6 m', sub: 'ciel étoilé + rideaux sur 2 côtés au choix', opts: { layout: 'cube', length: 6, width: 6 } },
     { kind: 'dj', label: 'DJ + table de mixage', sub: 'booth 2,00 × 0,70 m · platines, mixeur, DJ animé' },
+    { kind: 'dj', label: 'DJ Magic Fab', sub: 'booth 2,00 × 0,70 m · DJ plus petit avec chapeau', opts: { djModel: 'magicfab' } },
     { kind: 'dj', label: 'DJ booth bois', sub: 'façade bois clair · LED chaude', color: '#c9a97c', opts: { style: 'bois', led: '#ffb347' } },
     { kind: 'dj', label: 'Régie DJ nappée', sub: 'table nappée noire · sans LED', opts: { style: 'table' } },
     { kind: 'disco', label: 'Boule à facettes Ø 20 cm', sub: 'moteur + chaîne · suspendue à 3 m', opts: { size: 20 } },
